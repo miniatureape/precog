@@ -1,5 +1,7 @@
 # Precog
 
+**[Live demo →](https://miniatureape.github.io/precog/)**
+
 Prepare for user actions before they take place.
 
 Precog watches the mouse, predicts where it will come to rest, and tells you how
