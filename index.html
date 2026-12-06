@@ -167,6 +167,54 @@
     .log li { font-variant-numeric: tabular-nums; }
     .log li b { color: var(--red); font-weight: 700; }
 
+    .usage {
+        margin-top: 96px;
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        column-gap: 24px;
+        row-gap: 40px;
+        border-top: 8px solid var(--black);
+        padding-top: 20px;
+    }
+    .usage > h2 {
+        grid-column: 1 / span 2;
+        margin: 0;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+    .usage .samples {
+        grid-column: 3 / span 10;
+        display: grid;
+        gap: 40px;
+    }
+    .usage h3 {
+        margin: 0 0 6px;
+        font-size: 15px;
+        font-weight: 700;
+    }
+    .usage h3 span { color: var(--red); margin-right: 12px; }
+    .usage p {
+        margin: 0 0 12px;
+        font-size: 14px;
+        line-height: 1.45;
+        color: #444;
+        max-width: 60ch;
+    }
+    .usage code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.92em; }
+    .usage pre {
+        margin: 0;
+        padding: 16px 0 0;
+        border-top: 1px solid var(--rule);
+        font-family: "SF Mono", Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        line-height: 1.6;
+        overflow-x: auto;
+    }
+    .usage pre .c { color: var(--gray); }
+    .usage .more { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gray); }
+    .usage .more a { color: var(--black); }
+
     #overlay {
         position: fixed;
         inset: 0;
@@ -178,6 +226,7 @@
         .page { padding: 24px 20px 40px; }
         .mark { grid-column: 1 / span 12; }
         h1, .lede, .meta { grid-column: 1 / span 12; }
+        .usage > h2, .usage .samples { grid-column: 1 / span 12; }
         .meta { flex-wrap: wrap; gap: 12px 24px; }
     }
 </style>
@@ -205,6 +254,63 @@
     <section class="log">
         <h2>Preloaded</h2>
         <ol id="log"></ol>
+    </section>
+
+    <section class="usage" id="usage">
+        <h2>Usage</h2>
+        <div class="samples">
+            <div>
+                <h3><span>01</span>Install</h3>
+                <p>One file, no dependencies.</p>
+<pre>&lt;script src="precog.js"&gt;&lt;/script&gt;</pre>
+            </div>
+            <div>
+                <h3><span>02</span>Watch and preload</h3>
+                <p>Watch elements by selector, then act when one becomes likely.
+                   <code>once</code> fires at most once per element.</p>
+<pre>const precog = new Precog();
+
+<span class="c">// Watch every link in the nav.</span>
+precog.watch('nav a');
+
+<span class="c">// When one becomes 60% likely, prefetch it.</span>
+precog.when('nav a', 0.6, ({ element }) =&gt; {
+    const link = document.createElement('link');
+    link.rel = 'prefetch';
+    link.href = element.href;
+    document.head.appendChild(link);
+}, { once: true });</pre>
+            </div>
+            <div>
+                <h3><span>03</span>Read every update</h3>
+                <p>Scores arrive once per frame while the mouse moves, highest first.
+                   This page uses it to fill the boxes above.</p>
+<pre>precog.on('update', (scores, prediction) =&gt; {
+    for (const { element, probability } of scores) {
+        element.style.setProperty('--likelihood', probability);
+    }
+});</pre>
+            </div>
+            <div>
+                <h3><span>04</span>Plug in a backend</h3>
+                <p>The part that decides is swappable. A backend returns one
+                   probability per target, in the same order.</p>
+<pre>const nearestBackend = {
+    predict({ samples, targets }) {
+        const p = samples[samples.length - 1];
+        const probabilities = targets.map(({ rect }) =&gt; {
+            const dx = Math.max(rect.left - p.x, 0, p.x - rect.right);
+            const dy = Math.max(rect.top - p.y, 0, p.y - rect.bottom);
+            return Math.exp(-Math.hypot(dx, dy) / 100);
+        });
+        return { probabilities };
+    }
+};
+
+const precog = new Precog({ backend: nearestBackend });</pre>
+            </div>
+            <p class="more">Full API in <a href="README.md">README.md</a></p>
+        </div>
     </section>
 </div>
 
