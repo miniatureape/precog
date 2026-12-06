@@ -1,239 +1,382 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
-    <script src="http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js"></script>
-    <script src="Vector2D.js"></script>
-    <style>
-        body {
-            width: 100%;
-            height: 100%;
-            margin: 0;
-            padding: 0;
-            position: relative;
-            font-family: sans-serif;
-        }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Precog</title>
+<style>
+    :root {
+        --black: #111;
+        --gray: #8a8a8a;
+        --rule: #d6d6d6;
+        --white: #fff;
+        --red: #e1251b;
+    }
 
-        a {
-            text-decoration: none;
-            color: #333;
-        }
+    * { box-sizing: border-box; }
 
-        p {
-            margin-top: 0;
-        }
+    html, body {
+        margin: 0;
+        background: var(--white);
+        color: var(--black);
+        font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+    }
 
-        #debug-canvas {
-            position: absolute;
-            top: 0;
-            left: 0;
-            z-index: 1000;
-        }
+    .page {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 48px 40px 64px;
+    }
 
-        #wrapper {
-            max-width: 960px;
-            margin: 0 auto;
-        }
+    header {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        column-gap: 24px;
+        row-gap: 24px;
+        border-top: 8px solid var(--black);
+        padding-top: 20px;
+    }
 
-        header {
-            background:#eee;
-            padding: 10px;
-        }
+    .mark {
+        grid-column: 1 / span 2;
+        display: flex;
+        align-items: flex-start;
+    }
 
-        ul {
-            list-style-type: none;
-            padding: 0;
-        }
+    .logo {
+        width: 56px;
+        height: 56px;
+        position: relative;
+        background: var(--black);
+    }
+    .logo::after {
+        content: "";
+        position: absolute;
+        right: -14px;
+        bottom: -14px;
+        width: 28px;
+        height: 28px;
+        background: var(--red);
+    }
 
-        #top-nav {
-            float: right;
-        }
+    h1 {
+        grid-column: 3 / span 6;
+        margin: 0;
+        font-size: clamp(56px, 9vw, 120px);
+        font-weight: 700;
+        letter-spacing: -0.045em;
+        line-height: 0.85;
+    }
 
-        #top-nav li {
-            float: left;
-            margin-right: 20px;
-        }
+    .lede {
+        grid-column: 9 / span 4;
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.45;
+        align-self: end;
+    }
 
-        aside {
-            float: left;
-            width: 20%;
-        }
+    .meta {
+        grid-column: 3 / span 10;
+        display: flex;
+        gap: 40px;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--gray);
+        border-top: 1px solid var(--rule);
+        padding-top: 10px;
+    }
+    .meta label { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .meta input { accent-color: var(--red); margin: 0; }
+    .meta b { color: var(--black); font-weight: 500; }
 
-        #side-nav {
-            background: #ddd;
-            padding: 10px;
-            margin-top: 0;
-        }
+    .field {
+        position: relative;
+        margin-top: 48px;
+        height: max(560px, 64vh);
+        border-top: 1px solid var(--black);
+    }
 
-        #side-nav li {
-            font-size: smaller;
-            border-bottom: solid #bbb 1px;
-        }
+    .target {
+        position: absolute;
+        border: 1px solid var(--black);
+        background: var(--white);
+        color: var(--black);
+        text-decoration: none;
+        overflow: hidden;
+        transition: border-color 120ms linear;
+    }
 
-        #side-nav a {
-            padding: 7px;
-            display: block;
-        }
+    .target .fill {
+        position: absolute;
+        left: 0; right: 0; bottom: 0;
+        height: 0;
+        background: var(--red);
+    }
 
-        article {
-            padding: 10px;
-            padding-left: 21%;
-        }
+    .target .num,
+    .target .name,
+    .target .pct,
+    .target .tag {
+        position: absolute;
+        z-index: 1;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+    .target .num  { top: 8px; left: 10px; font-weight: 700; }
+    .target .name { top: 8px; right: 10px; color: var(--gray); }
+    .target .pct  {
+        bottom: 6px; left: 10px;
+        font-size: 28px;
+        font-weight: 300;
+        letter-spacing: -0.03em;
+        text-transform: none;
+        font-variant-numeric: tabular-nums;
+    }
+    .target .tag  { bottom: 10px; right: 10px; font-weight: 700; display: none; }
 
-    </style>
+    .target.likely { border-color: var(--red); }
+    .target.hot .pct,
+    .target.hot .num,
+    .target.hot .name,
+    .target.hot .tag { color: var(--white); }
+    .target.preloaded .tag { display: block; }
+
+    .log {
+        margin-top: 32px;
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        column-gap: 24px;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--gray);
+        border-top: 1px solid var(--rule);
+        padding-top: 10px;
+    }
+    .log h2 { grid-column: 1 / span 2; font-size: inherit; margin: 0; color: var(--black); }
+    .log ol {
+        grid-column: 3 / span 10;
+        margin: 0; padding: 0; list-style: none;
+        display: flex; flex-wrap: wrap; gap: 4px 24px;
+        min-height: 1.4em;
+    }
+    .log li { font-variant-numeric: tabular-nums; }
+    .log li b { color: var(--red); font-weight: 700; }
+
+    #overlay {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 10;
+    }
+
+    @media (max-width: 800px) {
+        .page { padding: 24px 20px 40px; }
+        .mark { grid-column: 1 / span 12; }
+        h1, .lede, .meta { grid-column: 1 / span 12; }
+        .meta { flex-wrap: wrap; gap: 12px 24px; }
+    }
+</style>
 </head>
 <body>
-  <section id="wrapper">
-      <header>
-        <img src="http://placehold.it/200x100/61D2D6" />
-        <ul id="top-nav">
-            <li>Your Account</li>
-            <li>Sign Out</li>
-        </ul>
-      </header>
-      <section>
-        <aside>
-            <ul id="side-nav">
-                <li><a href="#">Art</a></li>
-                <li><a href="#">Home & Living</a></li>
-                <li><a href="#">Woman</a></li>
-                <li><a href="#">Men</a></li>
-                <li><a href="#">Kids</a></li>
-                <li><a href="#">Vintage</a></li>
-                <li><a href="#">Weddings</a></li>
-            </ul>
-        </aside>
-        <article>
-            <h1>Orbi at est odio</h1>
-            <p>Integer congue sagittis enim eget cursus. Sed dapibus nisl in velit adipiscing nec condimentum erat blandit. Integer imperdiet diam purus, vitae venenatis sapien.</p>
-            <p>Duis tincidunt velit sed urna fringilla at ullamcorper sem sagittis. Nam commodo, purus vitae sagittis semper, lorem est ultrices purus, ut vehicula mi tellus et sapien.</p>
-            <p>Aliquam adipiscing varius erat nec viverra. Morbi at est odio. Nunc euismod imperdiet bibendum. Phasellus interdum nisl in nibh luctus id ornare nulla tempus. Sed luctus, mauris eu imperdiet vulputate, orci arcu mollis augue, nec tristique magna massa luctus leo. Sed laoreet, orci ac mattis placerat, nunc ante convallis diam, at egestas arcu nisi non justo. Nam tempus purus in nisl lacinia laoreet. Nullam risus tellus, commodo vitae fringilla vestibulum, tincidunt et massa. Proin sit amet mollis erat. Nulla vitae nibh sed dolor vestibulum vestibulum.</p>
-            <p>In hac habitasse platea dictumst. In lobortis tortor sit amet ligula ornare fermentum. Aliquam tincidunt neque sed nisi lobortis fermentum. In hac habitasse platea dictumst. Phasellus et magna sed ante cursus porta. Donec porta pharetra velit sed dapibus. Duis ipsum sem, dictum ac viverra ac, elementum rutrum nulla. Etiam eget nibh et lacus bibendum feugiat. In non metus est.</p>
-        </article>
-      </section>
-  </section>
-  <canvas id="debug-canvas"></canvas>
-  <script>
+<div class="page">
+    <header>
+        <div class="mark"><div class="logo" aria-hidden="true"></div></div>
+        <h1>Precog</h1>
+        <p class="lede">
+            Prepare for user actions before they take place. Precog watches the
+            path and speed of the mouse, predicts where it will come to rest, and
+            tells you how likely it is to stop on each element — so you can start
+            loading before the click.
+        </p>
+        <div class="meta">
+            <span>Move the mouse across the field</span>
+            <span>Preload at <b id="threshold-label">60%</b></span>
+            <label><input type="checkbox" id="debug" checked> Show prediction</label>
+        </div>
+    </header>
 
-    (function($) {
+    <main class="field" id="field" aria-label="Demo targets"></main>
 
-        var DEBUG = true;
+    <section class="log">
+        <h2>Preloaded</h2>
+        <ol id="log"></ol>
+    </section>
+</div>
 
-        var next        = new Vector2D;
-        var rotatedNext = new Vector2D;
+<canvas id="overlay"></canvas>
 
-        var chainLen = 7;
-        var history  = [];
-        var future   = [];
+<script src="precog.js"></script>
+<script>
+(function () {
+    var THRESHOLD = 0.6;
 
-        var ctx     = null;
-        var wHeight = null;
-        var wWidth  = null;
+    var NAMES = ['Archive', 'Index', 'Studio', 'Journal', 'Contact', 'Work',
+                 'About', 'Press', 'Shop', 'Notes', 'Lab', 'Events', 'Type', 'Grid'];
 
-        var gray   = 'rgba(50, 50, 50, .4)';
-        var pink   = 'rgba(230, 100, 100, .4)';
-        var blue   = 'rgba(12,202,186)';
+    var field = document.getElementById('field');
+    var logEl = document.getElementById('log');
+    var debugEl = document.getElementById('debug');
+    document.getElementById('threshold-label').textContent = Math.round(THRESHOLD * 100) + '%';
 
-        var interpolate = function(start, end, amt) {
-            return start + ((end - start) * amt);
-        }
+    // ---- build targets
 
-        Vector2D.prototype.setFromMouseEvent = function(e) {
-            this.x = e.pageX;
-            this.y = e.pageY;
-            return this;
-        }
-
-        Vector2D.prototype.isOrigin = function() {
-            return !this.x && !this.y;
-        }
-
-        Vector2D.prototype.interpolate = function(other, amt) {
-            this.x = interpolate(this.x, other.x, amt);
-            this.y = interpolate(this.y, other.y, amt);
-        }
-
-        var initDebugging = function(canvas) {
-            wWidth = $(window).width();
-            wHeight = $(window).height();
-            canvas.attr('width', wWidth).attr('height', wHeight);
-            ctx = canvas.get(0).getContext('2d');
+    var targets = NAMES.map(function (name, i) {
+        var a = document.createElement('a');
+        a.className = 'target';
+        a.href = '#' + name.toLowerCase();
+        a.innerHTML =
+            '<span class="fill"></span>' +
+            '<span class="num">' + String(i + 1).padStart(2, '0') + '</span>' +
+            '<span class="name">' + name + '</span>' +
+            '<span class="pct">0</span>' +
+            '<span class="tag">Loaded</span>';
+        a.addEventListener('click', function (e) { e.preventDefault(); });
+        field.appendChild(a);
+        return {
+            el: a,
+            fill: a.querySelector('.fill'),
+            pct: a.querySelector('.pct'),
+            // Sizes on a 4px rhythm: a few large, mostly small.
+            w: [120, 160, 200, 240][i % 4],
+            h: [80, 96, 120, 72][(i * 3) % 4]
         };
+    });
 
-        var drawCircle = function(pos, radius, fill) {
-            ctx.beginPath();
-            ctx.arc(pos.x, pos.y, radius, 0, 2 * Math.PI, false);
-            ctx.fillStyle = fill;
-            ctx.fill();
+    // ---- scatter them without overlap (seeded, so the layout is stable)
+
+    function rng(seed) {
+        return function () {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            return seed / 4294967296;
+        };
+    }
+
+    // Try to place every target in a W×H field; returns positions or null.
+    function place(W, H, scale) {
+        var rand = rng(7), placed = [], gap = 28 * scale;
+        for (var i = 0; i < targets.length; i++) {
+            var t = targets[i];
+            var w = Math.max(128, Math.round(t.w * scale)), h = Math.max(76, Math.round(t.h * scale)), x, y, ok, tries = 0;
+            do {
+                x = Math.round(rand() * (W - w) / 4) * 4;
+                y = Math.round((24 + rand() * (H - h - 24)) / 4) * 4;
+                ok = placed.every(function (p) {
+                    return x + w + gap < p.x || p.x + p.w + gap < x || y + h + gap < p.y || p.y + p.h + gap < y;
+                });
+            } while (!ok && ++tries < 600);
+            if (!ok) return null;
+            placed.push({ x: x, y: y, w: w, h: h });
         }
+        return placed;
+    }
 
-        var drawLine = function(start, end, stroke) {
-            ctx.beginPath();
-            ctx.moveTo(start.x,start.y);
-            ctx.lineTo(end.x,end.y);
-            ctx.strokeStyle = stroke;
-            ctx.stroke();
-        }
+    function layout() {
+        field.style.height = '';
+        var W = field.clientWidth, H = field.clientHeight;
+        var scale = Math.max(0.7, Math.min(1, W / 1100));
+        var placed;
+        // Grow the field until everything fits without overlapping.
+        while (!(placed = place(W, H, scale))) H += 40;
+        field.style.height = H + 'px';
+        placed.forEach(function (p, i) {
+            targets[i].el.style.cssText = 'left:' + p.x + 'px;top:' + p.y + 'px;width:' + p.w + 'px;height:' + p.h + 'px';
+        });
+    }
+    layout();
+    window.addEventListener('resize', layout);
 
-        var debug = function() {
-            ctx.clearRect(0, 0, wWidth, wHeight);
+    // ---- Precog
 
-            // draw history
-            for (var i = 0; i < history.length; i++) {
-                drawCircle(history[i], 5, gray);
-                if (i > 0) {
-                    drawLine(history[i - 1], history[i], gray);
-                }
-            }
+    var precog = window.precog = new Precog();
+    precog.watch('.target');
 
-            drawCircle(next, 5, pink);
-            drawLine(history[history.length - 1], next, pink);
+    var byEl = new Map(targets.map(function (t) { return [t.el, t]; }));
 
-            drawCircle(rotatedNext, 5, blue);
-            drawLine(history[history.length - 1], rotatedNext, blue);
-            
-        }
+    precog.on('update', function (scores, prediction, samples) {
+        scores.forEach(function (s) {
+            var t = byEl.get(s.element);
+            var p = s.probability;
+            t.fill.style.height = (p * 100).toFixed(1) + '%';
+            t.pct.textContent = Math.round(p * 100);
+            t.el.classList.toggle('likely', p >= 0.15);
+            t.el.classList.toggle('hot', p >= 0.5);
+        });
+        if (debugEl.checked) draw(prediction, samples);
+    });
 
-        var mouseMove = function(e) {
-            if (history.length < chainLen) {
-                history.push((new Vector2D()).setFromMouseEvent(e))
-            } else {
-                for (var i = 1; i < history.length; i++) {
-                    history[i - 1].set(history[i]);
-                }
-                history[history.length - 1].setFromMouseEvent(e);
-            }
+    // Fire once per element when it becomes likely — this is where you'd
+    // prefetch a page, warm a cache or start loading an image.
+    precog.when('.target', THRESHOLD, function (e) {
+        var t = byEl.get(e.element);
+        t.el.classList.add('preloaded');
+        var li = document.createElement('li');
+        li.innerHTML = '<b>' + t.el.querySelector('.num').textContent + '</b> ' +
+            t.el.querySelector('.name').textContent + ' ' + Math.round(e.probability * 100) + '%';
+        logEl.prepend(li);
+        while (logEl.children.length > 12) logEl.lastChild.remove();
+    }, { once: true });
 
-            if (history.length > 1) {
-                var theta = 0;
-                for (var i = 1; i < history.length; i++) {
-                    theta = (theta + history[0].angle(history[i])) / i;
-                }
+    // ---- prediction overlay
 
-                var current = history[history.length - 1];
-                var diff = Vector2D.sub(current, history[history.length - 2]);
-                var dist = current.dist(history[history.length - 2]);
-                diff.mult(Math.abs(dist/ (dist/8)));
+    var canvas = document.getElementById('overlay');
+    var ctx = canvas.getContext('2d');
 
-                if (next.isOrigin()) {
-                    next = Vector2D.add(current, diff);
-                } else {
-                    next.interpolate(Vector2D.add(current, diff), .5);
-                }
-                rotatedNext = Vector2D.add(current, diff.rotate(theta * 100));
+    function sizeCanvas() {
+        var dpr = window.devicePixelRatio || 1;
+        canvas.width = innerWidth * dpr;
+        canvas.height = innerHeight * dpr;
+        canvas.style.width = innerWidth + 'px';
+        canvas.style.height = innerHeight + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    sizeCanvas();
+    window.addEventListener('resize', sizeCanvas);
 
-                if (DEBUG) {
-                    debug();
-                }
-            }
-        }
+    function draw(prediction, samples) {
+        ctx.clearRect(0, 0, innerWidth, innerHeight);
+        if (!prediction || prediction.stopped || samples.length < 2) return;
 
-        $(document).on('mousemove', mouseMove);
+        // path so far
+        ctx.strokeStyle = 'rgba(17,17,17,0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        samples.forEach(function (s, i) { i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); });
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(17,17,17,0.35)';
+        samples.forEach(function (s) { ctx.fillRect(s.x - 1.5, s.y - 1.5, 3, 3); });
 
-        if (DEBUG) {
-            initDebugging($('#debug-canvas'));
-        }
+        // projection
+        var last = samples[samples.length - 1];
+        ctx.strokeStyle = '#e1251b';
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        ctx.moveTo(last.x, last.y);
+        ctx.lineTo(prediction.x, prediction.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
 
-    })(jQuery)
+        // uncertainty (1σ and 2σ)
+        ctx.beginPath();
+        ctx.arc(prediction.x, prediction.y, prediction.sigma, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(225,37,27,0.3)';
+        ctx.beginPath();
+        ctx.arc(prediction.x, prediction.y, prediction.sigma * 2, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#e1251b';
+        ctx.fillRect(prediction.x - 3, prediction.y - 3, 6, 6);
+    }
+
+    debugEl.addEventListener('change', function () {
+        if (!debugEl.checked) ctx.clearRect(0, 0, innerWidth, innerHeight);
+    });
+})();
 </script>
 </body>
 </html>
